@@ -302,11 +302,13 @@ class MuonClip(Optimizer):
                 # Build the momentum update before orthogonalization, including Nesterov.
                 update = grad.add(buf, alpha=momentum) if nesterov else buf
                 if apply_muon and p.ndim >= 2:
-                    orth = self.newton_schulz(update, steps=ns_steps)
-                    n, m = p.shape[0], p.shape[1]
+                    # Conv kernels are orthogonalized as (out_channels, -1) matrices, as in Moonlight's Muon.
+                    matrix = update.flatten(1)
+                    orth = self.newton_schulz(matrix, steps=ns_steps)
+                    n, m = matrix.shape
                     rms_scale_factor = float(group.get('rms_scale_factor', 0.2))
                     rms_scale = math.sqrt(max(n, m)) * rms_scale_factor
-                    update = orth * rms_scale
+                    update = (orth * rms_scale).reshape(p.shape)
 
                 # decoupled-ish weight decay
                 if weight_decay != 0:
